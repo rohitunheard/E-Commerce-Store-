@@ -1,0 +1,201 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}Your Shopping Bag - AURA{% endblock %}
+
+{% block content %}
+<div class="container cart-page-container">
+    <h1 class="page-title">Shopping Bag</h1>
+    
+    <div id="cart-content-wrapper" class="cart-layout {% if not global_cart_items %}cart-empty-state{% endif %}">
+        {% if global_cart_items %}
+            <!-- Cart Items List (Left Column) -->
+            <div class="cart-items-list">
+                {% for item in global_cart_items %}
+                    <div class="cart-item-card" id="cart-item-{{ item.product.id }}">
+                        <div class="cart-item-image-wrapper">
+                            {% if item.product.image_filename %}
+                                <img src="{% static 'images/'|add:item.product.image_filename %}" alt="{{ item.product.name }}">
+                            {% else %}
+                                <div class="placeholder-image small">
+                                    <i class="fa-solid fa-image"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="cart-item-details">
+                            <h3 class="cart-item-title">
+                                <a href="{% url 'product_detail' item.product.slug %}">{{ item.product.name }}</a>
+                            </h3>
+                            <p class="cart-item-category">{{ item.product.get_category_display }}</p>
+                            <span class="cart-item-price-unit">${{ item.product.price }}</span>
+                        </div>
+                        
+                        <!-- Interactive Quantity controls -->
+                        <div class="cart-item-quantity">
+                            <div class="quantity-input-group">
+                                <button type="button" class="qty-btn minus-btn" onclick="updateCartItem({{ item.product.id }}, -1)"><i class="fa-solid fa-minus"></i></button>
+                                <input type="number" id="cart-qty-{{ item.product.id }}" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}" class="qty-input" readonly>
+                                <button type="button" class="qty-btn plus-btn" onclick="updateCartItem({{ item.product.id }}, 1, {{ item.product.stock }})"><i class="fa-solid fa-plus"></i></button>
+                            </div>
+                        </div>
+                        
+                        <!-- Subtotal -->
+                        <div class="cart-item-subtotal">
+                            <span class="subtotal-label">Subtotal</span>
+                            <span class="subtotal-amount" id="item-subtotal-{{ item.product.id }}">${{ item.subtotal }}</span>
+                        </div>
+                        
+                        <!-- Remove button -->
+                        <button type="button" class="btn-remove-item" onclick="removeCartItem({{ item.product.id }})" title="Remove item">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+            
+            <!-- Cart Summary Panel (Right Column) -->
+            <div class="cart-summary-panel">
+                <h3 class="summary-title">Summary</h3>
+                
+                <div class="summary-rows">
+                    <div class="summary-row">
+                        <span>Subtotal</span>
+                        <span id="summary-subtotal">${{ global_cart_total }}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Shipping</span>
+                        <span id="summary-shipping">{% if global_cart_total >= 150 %}Free{% else %}$10.00{% endif %}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Est. Sales Tax (8%)</span>
+                        <span id="summary-tax">$0.00</span>
+                    </div>
+                    <hr class="summary-divider">
+                    <div class="summary-row total-row">
+                        <span>Estimated Total</span>
+                        <span id="summary-total">$0.00</span>
+                    </div>
+                </div>
+                
+                {% if user.is_authenticated %}
+                    <a href="{% url 'checkout' %}" class="btn-primary btn-large btn-checkout">
+                        Proceed to Checkout <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                {% else %}
+                    <a href="{% url 'auth' %}?next={% url 'checkout' %}" class="btn-primary btn-large btn-checkout">
+                        Log In to Checkout <i class="fa-solid fa-lock"></i>
+                    </a>
+                    <p class="auth-notice-cart"><i class="fa-solid fa-circle-info"></i> Account required to place order and track shipping status.</p>
+                {% endif %}
+            </div>
+        {% else %}
+            <!-- Empty Cart screen -->
+            <div class="cart-empty-message">
+                <i class="fa-solid fa-bag-shopping empty-icon"></i>
+                <h2>Your bag is currently empty</h2>
+                <p>Before you checkout, you must add some products to your shopping bag. You will find lots of interesting products on our shop page.</p>
+                <a href="{% url 'product_list' %}" class="btn-primary">Browse Catalog</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        calculateTotals();
+    });
+
+    function calculateTotals() {
+        const subtotalEl = document.getElementById('summary-subtotal');
+        if (!subtotalEl) return;
+        
+        let subtotal = parseFloat(subtotalEl.innerText.replace('$', ''));
+        let shipping = subtotal >= 150 || subtotal === 0 ? 0 : 10;
+        let tax = subtotal * 0.08;
+        let total = subtotal + shipping + tax;
+        
+        document.getElementById('summary-shipping').innerText = shipping === 0 ? 'Free' : '$' + shipping.toFixed(2);
+        document.getElementById('summary-tax').innerText = '$' + tax.toFixed(2);
+        document.getElementById('summary-total').innerText = '$' + total.toFixed(2);
+    }
+
+    function updateCartItem(productId, amount, maxStock) {
+        const qtyInput = document.getElementById('cart-qty-' + productId);
+        let currentQty = parseInt(qtyInput.value);
+        let newQty = currentQty + amount;
+        
+        if (newQty < 1) return;
+        if (maxStock && newQty > maxStock) {
+            showJsToast("Cannot exceed maximum available stock.", "error");
+            return;
+        }
+        
+        // Call backend API
+        const formData = new FormData();
+        formData.append('product_id', productId);
+        formData.append('quantity', newQty);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        
+        fetch("{% url 'cart_update' %}", {
+            method: "POST",
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                qtyInput.value = newQty;
+                document.getElementById('item-subtotal-' + productId).innerText = '$' + data.subtotal.toFixed(2);
+                document.getElementById('summary-subtotal').innerText = '$' + data.total.toFixed(2);
+                document.getElementById('cart-badge').innerText = data.cart_count;
+                calculateTotals();
+                showJsToast(data.message, "success");
+            } else {
+                showJsToast(data.message, "error");
+            }
+        })
+        .catch(error => {
+            console.error("Error updating cart:", error);
+            showJsToast("Error updating cart", "error");
+        });
+    }
+
+    function removeCartItem(productId) {
+        const formData = new FormData();
+        formData.append('product_id', productId);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        
+        fetch("{% url 'cart_remove' %}", {
+            method: "POST",
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Remove card from DOM
+                const itemCard = document.getElementById('cart-item-' + productId);
+                itemCard.classList.add('fade-out');
+                setTimeout(() => {
+                    itemCard.remove();
+                    document.getElementById('cart-badge').innerText = data.cart_count;
+                    if (data.cart_count === 0) {
+                        location.reload(); // Reload to render empty state template
+                    } else {
+                        document.getElementById('summary-subtotal').innerText = '$' + data.total.toFixed(2);
+                        calculateTotals();
+                    }
+                }, 300);
+                showJsToast(data.message, "success");
+            } else {
+                showJsToast(data.message, "error");
+            }
+        })
+        .catch(error => {
+            console.error("Error removing item:", error);
+            showJsToast("Error removing item", "error");
+        });
+    }
+</script>
+{% endblock %}

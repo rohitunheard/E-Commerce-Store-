@@ -1,0 +1,183 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}Checkout - AURA{% endblock %}
+
+{% block content %}
+<div class="container checkout-container">
+    <h1 class="page-title">Secure Checkout</h1>
+    
+    <div class="checkout-layout">
+        <!-- Billing / Shipping / Payment Form (Left) -->
+        <div class="checkout-form-panel">
+            <form action="{% url 'checkout' %}" method="POST" id="checkout-payment-form">
+                {% csrf_token %}
+                
+                <h3 class="form-section-title"><i class="fa-solid fa-truck"></i> Shipping Information</h3>
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label for="name">Full Name</label>
+                        <input type="text" id="name" name="name" required class="form-control" value="{{ user.username }}">
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="email">Email Address</label>
+                        <input type="email" id="email" name="email" required class="form-control" value="{{ user.email }}">
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="shipping_address">Street Address</label>
+                        <input type="text" id="shipping_address" name="shipping_address" required class="form-control" placeholder="123 Main St, Apt 4B">
+                    </div>
+                    <div class="form-group">
+                        <label for="city">City</label>
+                        <input type="text" id="city" name="city" required class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="zip_code">Zip Code</label>
+                        <input type="text" id="zip_code" name="zip_code" required class="form-control" placeholder="10001">
+                    </div>
+                </div>
+                
+                <hr class="form-divider">
+                
+                <h3 class="form-section-title"><i class="fa-solid fa-credit-card"></i> Payment Details</h3>
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label for="card-number">Card Number</label>
+                        <div class="input-icon-wrapper">
+                            <input type="text" id="card-number" name="card_number" required class="form-control" placeholder="4111 2222 3333 4444" maxlength="19">
+                            <i class="fa-solid fa-credit-card input-icon"></i>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="card-expiry">Expiry Date</label>
+                        <input type="text" id="card-expiry" name="card_expiry" required class="form-control" placeholder="MM/YY" maxlength="5">
+                    </div>
+                    <div class="form-group">
+                        <label for="card-cvc">CVC</label>
+                        <input type="password" id="card-cvc" name="card_cvc" required class="form-control" placeholder="123" maxlength="4">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn-primary btn-large btn-place-order" id="submit-order-btn">
+                    <span id="btn-text">Place Order & Pay</span>
+                    <span id="btn-spinner" class="spinner hidden"><i class="fa-solid fa-circle-notch fa-spin"></i> Processing...</span>
+                </button>
+            </form>
+        </div>
+        
+        <!-- Order Summary panel (Right) -->
+        <div class="checkout-summary-panel">
+            <h3 class="summary-title">Order Summary</h3>
+            <div class="checkout-items-list">
+                {% for item in global_cart_items %}
+                    <div class="checkout-item-row">
+                        <div class="checkout-item-details">
+                            <span class="checkout-item-name">{{ item.product.name }}</span>
+                            <span class="checkout-item-qty">Qty: {{ item.quantity }}</span>
+                        </div>
+                        <span class="checkout-item-price">${{ item.subtotal }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+            
+            <hr class="summary-divider">
+            
+            <div class="summary-rows">
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <span id="checkout-subtotal">${{ global_cart_total }}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Shipping</span>
+                    <span id="checkout-shipping">{% if global_cart_total >= 150 %}Free{% else %}$10.00{% endif %}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Sales Tax (8%)</span>
+                    <span id="checkout-tax">$0.00</span>
+                </div>
+                <hr class="summary-divider">
+                <div class="summary-row total-row">
+                    <span>Total Bill</span>
+                    <span id="checkout-total">$0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        calculateCheckoutTotals();
+        
+        // Card formatting helper
+        const cardNumberInput = document.getElementById('card-number');
+        if (cardNumberInput) {
+            cardNumberInput.addEventListener('input', function (e) {
+                let target = e.target;
+                let position = target.selectionEnd;
+                let length = target.value.length;
+                
+                let value = target.value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+                let matches = value.match(/\d{4,16}/g);
+                let match = matches && matches[0] || '';
+                let parts = [];
+
+                for (let i=0, len=match.length; i<len; i+=4) {
+                    parts.push(match.substring(i, i+4));
+                }
+
+                if (parts.length > 0) {
+                    target.value = parts.join(' ');
+                } else {
+                    target.value = value;
+                }
+                
+                // Keep cursor placement correct
+                if (position !== length) {
+                    target.setSelectionRange(position, position);
+                }
+            });
+        }
+
+        const cardExpiryInput = document.getElementById('card-expiry');
+        if (cardExpiryInput) {
+            cardExpiryInput.addEventListener('input', function (e) {
+                let value = e.target.value.replace(/\D/g, '');
+                if (value.length >= 2) {
+                    e.target.value = value.substring(0, 2) + '/' + value.substring(2, 4);
+                } else {
+                    e.target.value = value;
+                }
+            });
+        }
+        
+        // Submit button visual simulation
+        const form = document.getElementById('checkout-payment-form');
+        form.addEventListener('submit', function() {
+            const btnText = document.getElementById('btn-text');
+            const btnSpinner = document.getElementById('btn-spinner');
+            const submitBtn = document.getElementById('submit-order-btn');
+            
+            btnText.classList.add('hidden');
+            btnSpinner.classList.remove('hidden');
+            submitBtn.disabled = true;
+        });
+    });
+
+    function calculateCheckoutTotals() {
+        const subtotalEl = document.getElementById('checkout-subtotal');
+        if (!subtotalEl) return;
+        
+        let subtotal = parseFloat(subtotalEl.innerText.replace('$', ''));
+        let shipping = subtotal >= 150 ? 0 : 10;
+        let tax = subtotal * 0.08;
+        let total = subtotal + shipping + tax;
+        
+        document.getElementById('checkout-shipping').innerText = shipping === 0 ? 'Free' : '$' + shipping.toFixed(2);
+        document.getElementById('checkout-tax').innerText = '$' + tax.toFixed(2);
+        document.getElementById('checkout-total').innerText = '$' + total.toFixed(2);
+    }
+</script>
+{% endblock %}

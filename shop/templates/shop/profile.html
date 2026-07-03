@@ -1,0 +1,94 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}Account Overview - AURA{% endblock %}
+
+{% block content %}
+<div class="container profile-container">
+    <div class="profile-layout">
+        <!-- Sidebar Profile info -->
+        <div class="profile-sidebar">
+            <div class="user-avatar-wrapper">
+                <div class="avatar-placeholder">{{ user.username|slice:":1|upper" }}</div>
+            </div>
+            <h2 class="profile-username">{{ user.username }}</h2>
+            <p class="profile-email"><i class="fa-regular fa-envelope"></i> {{ user.email }}</p>
+            <p class="profile-join-date"><i class="fa-regular fa-calendar"></i> Member since: {{ user.date_joined|date:"M Y" }}</p>
+            
+            <hr class="divider">
+            
+            <a href="{% url 'logout' %}" class="btn-secondary btn-full logout-link"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out</a>
+        </div>
+        
+        <!-- Main Order history panel -->
+        <div class="profile-main-content">
+            <h3 class="section-title">Your Order History</h3>
+            
+            {% if orders %}
+                <div class="orders-list">
+                    {% for order in orders %}
+                        <div class="order-history-card">
+                            <div class="order-header" onclick="toggleOrderAccordion({{ order.id }})">
+                                <div class="order-summary-left">
+                                    <span class="order-id">Order #{{ order.id }}</span>
+                                    <span class="order-date">{{ order.created_at|date:"F d, Y @ H:i" }}</span>
+                                </div>
+                                <div class="order-summary-right">
+                                    <span class="order-total">${{ order.total_price }}</span>
+                                    <span class="order-status-badge {{ order.status|lower }}">{{ order.status }}</span>
+                                    <i class="fa-solid fa-chevron-down accordion-arrow" id="arrow-{{ order.id }}"></i>
+                                </div>
+                            </div>
+                            
+                            <!-- Expandable items list -->
+                            <div class="order-details-body hidden" id="order-body-{{ order.id }}">
+                                <div class="order-shipping-meta">
+                                    <strong>Ship To:</strong> {{ order.name }} | {{ order.shipping_address }}, {{ order.city }}, {{ order.zip_code }}
+                                </div>
+                                <div class="order-items-grid">
+                                    {% for item in order.items.all %}
+                                        <div class="order-item-row">
+                                            <div class="order-item-info">
+                                                <span class="item-name">{{ item.product.name }}</span>
+                                                <span class="item-qty">Qty: {{ item.quantity }}</span>
+                                            </div>
+                                            <span class="item-price">${{ item.price }}</span>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <div class="order-actions">
+                                    <a href="{% url 'order_confirmation' order.id %}" class="btn-link"><i class="fa-solid fa-receipt"></i> View Live Receipt</a>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-orders-state">
+                    <i class="fa-solid fa-receipt empty-icon"></i>
+                    <h4>No orders found</h4>
+                    <p>You haven't placed any orders yet. Once you complete a purchase, your invoices and tracking will appear here.</p>
+                    <a href="{% url 'product_list' %}" class="btn-primary">Shop Now</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleOrderAccordion(orderId) {
+        const body = document.getElementById('order-body-' + orderId);
+        const arrow = document.getElementById('arrow-' + orderId);
+        
+        if (body.classList.contains('hidden')) {
+            body.classList.remove('hidden');
+            arrow.classList.add('rotated');
+        } else {
+            body.classList.add('hidden');
+            arrow.classList.remove('rotated');
+        }
+    }
+</script>
+{% endblock %}

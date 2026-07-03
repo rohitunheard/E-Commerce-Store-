@@ -1,0 +1,103 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}AURA - Curated Tech Essentials{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+    <div class="hero-content">
+        <h1 class="hero-title">Elevate Your Workspace</h1>
+        <p class="hero-subtitle">Meticulously crafted peripherals and accessories designed to enhance your focus and flow.</p>
+        <a href="#shop-section" class="btn-primary hero-btn">Explore Collection</a>
+    </div>
+    <div class="hero-overlay"></div>
+</section>
+
+<!-- Shop Catalog Container -->
+<section class="catalog-section" id="shop-section">
+    <!-- Filter and Search controls bar -->
+    <div class="controls-bar">
+        <form method="GET" action="{% url 'product_list' %}" class="search-form">
+            <input type="text" name="search" placeholder="Search products..." value="{{ search_query }}" class="search-input">
+            {% if selected_category %}
+                <input type="hidden" name="category" value="{{ selected_category }}">
+            {% endif %}
+            {% if sort_by %}
+                <input type="hidden" name="sort" value="{{ sort_by }}">
+            {% endif %}
+            <button type="submit" class="search-btn"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+
+        <div class="sort-wrapper">
+            <select onchange="location = this.value;" class="sort-select">
+                <option value="?{% if search_query %}search={{ search_query }}&{% endif %}{% if selected_category %}category={{ selected_category }}&{% endif %}" {% if not sort_by %}selected{% endif %}>Sort By: Default</option>
+                <option value="?{% if search_query %}search={{ search_query }}&{% endif %}{% if selected_category %}category={{ selected_category }}&{% endif %}sort=price_low" {% if sort_by == 'price_low' %}selected{% endif %}>Price: Low to High</option>
+                <option value="?{% if search_query %}search={{ search_query }}&{% endif %}{% if selected_category %}category={{ selected_category }}&{% endif %}sort=price_high" {% if sort_by == 'price_high' %}selected{% endif %}>Price: High to Low</option>
+                <option value="?{% if search_query %}search={{ search_query }}&{% endif %}{% if selected_category %}category={{ selected_category }}&{% endif %}sort=newest" {% if sort_by == 'newest' %}selected{% endif %}>New Arrivals</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Category Tabs -->
+    <div class="category-tabs">
+        <a href="?{% if search_query %}search={{ search_query }}&{% endif %}" class="category-tab {% if not selected_category %}active{% endif %}">
+            All Products
+        </a>
+        {% for cat_val, cat_name in categories %}
+            <a href="?{% if search_query %}search={{ search_query }}&{% endif %}category={{ cat_val }}" class="category-tab {% if selected_category == cat_val %}active{% endif %}">
+                {{ cat_name }}
+            </a>
+        {% endfor %}
+    </div>
+
+    <!-- Product Grid -->
+    {% if products %}
+        <div class="product-grid">
+            {% for product in products %}
+                <div class="product-card">
+                    <div class="product-card-image-wrapper">
+                        {% if product.image_filename %}
+                            <img src="{% static 'images/'|add:product.image_filename %}" alt="{{ product.name }}" class="product-card-image">
+                        {% else %}
+                            <div class="placeholder-image">
+                                <i class="fa-solid fa-image"></i>
+                            </div>
+                        {% endif %}
+                        <div class="product-category-tag">{{ product.get_category_display }}</div>
+                    </div>
+                    <div class="product-card-details">
+                        <h3 class="product-card-title">
+                            <a href="{% url 'product_detail' product.slug %}">{{ product.name }}</a>
+                        </h3>
+                        <p class="product-card-desc">{{ product.description|truncatewords:15 }}</p>
+                        
+                        <div class="product-card-footer">
+                            <span class="product-card-price">${{ product.price }}</span>
+                            {% if product.stock > 0 %}
+                                <form action="{% url 'cart_add' %}" method="POST" class="ajax-add-to-cart-form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button type="submit" class="btn-add-cart-icon" title="Add to Cart">
+                                        <i class="fa-solid fa-plus"></i> Add
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="out-of-stock-badge">Sold Out</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-circle-info empty-state-icon"></i>
+            <h3>No products found</h3>
+            <p>Try refining your search terms or choosing a different category.</p>
+            <a href="{% url 'product_list' %}" class="btn-secondary">Clear Filters</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

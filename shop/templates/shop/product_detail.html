@@ -1,0 +1,110 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}{{ product.name }} - AURA{% endblock %}
+
+{% block content %}
+<div class="container detail-container">
+    <div class="back-navigation">
+        <a href="{% url 'product_list' %}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Shop</a>
+    </div>
+    
+    <div class="product-detail-layout">
+        <!-- Product Image Gallery -->
+        <div class="product-gallery">
+            <div class="product-main-image-wrapper">
+                {% if product.image_filename %}
+                    <img src="{% static 'images/'|add:product.image_filename %}" alt="{{ product.name }}" class="product-main-image">
+                {% else %}
+                    <div class="placeholder-image large">
+                        <i class="fa-solid fa-image"></i>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Product Specs & Purchase Control -->
+        <div class="product-info-panel">
+            <div class="product-category-pill">{{ product.get_category_display }}</div>
+            <h1 class="product-title">{{ product.name }}</h1>
+            <div class="product-price">${{ product.price }}</div>
+            
+            <hr class="divider">
+            
+            <p class="product-description">{{ product.description }}</p>
+            
+            <hr class="divider">
+            
+            <div class="product-meta-list">
+                <div class="product-meta-item">
+                    <span class="meta-label">Availability:</span>
+                    {% if product.stock > 10 %}
+                        <span class="meta-value stock-in"><i class="fa-solid fa-circle-check"></i> In Stock ({{ product.stock }} available)</span>
+                    {% elif product.stock > 0 %}
+                        <span class="meta-value stock-low"><i class="fa-solid fa-circle-exclamation"></i> Low Stock ({{ product.stock }} left!)</span>
+                    {% else %}
+                        <span class="meta-value stock-out"><i class="fa-solid fa-circle-xmark"></i> Temporarily Out of Stock</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            {% if product.stock > 0 %}
+                <form action="{% url 'cart_add' %}" method="POST" class="ajax-add-to-cart-form purchase-controls">
+                    {% csrf_token %}
+                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                    
+                    <div class="quantity-selector-wrapper">
+                        <label for="quantity">Quantity</label>
+                        <div class="quantity-input-group">
+                            <button type="button" class="qty-btn minus-btn" onclick="adjustQty(-1)"><i class="fa-solid fa-minus"></i></button>
+                            <input type="number" id="quantity" name="quantity" value="1" min="1" max="{{ product.stock }}" class="qty-input" readonly>
+                            <button type="button" class="qty-btn plus-btn" onclick="adjustQty(1, {{ product.stock }})"><i class="fa-solid fa-plus"></i></button>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn-primary btn-large btn-add-to-cart">
+                        <i class="fa-solid fa-bag-shopping"></i> Add to Shopping Bag
+                    </button>
+                </form>
+            {% else %}
+                <button class="btn-primary btn-large btn-add-to-cart" disabled>
+                    Out of Stock
+                </button>
+            {% endif %}
+            
+            <!-- Features highlights list -->
+            <div class="features-list">
+                <div class="feature-item">
+                    <i class="fa-solid fa-truck-fast feature-icon"></i>
+                    <div>
+                        <h5>Free Shipping</h5>
+                        <p>Complimentary express delivery on all orders over $150.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <i class="fa-solid fa-shield-halved feature-icon"></i>
+                    <div>
+                        <h5>2-Year Warranty</h5>
+                        <p>All AURA peripherals are covered by a full hardware replacement warranty.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function adjustQty(amount, maxStock) {
+        const qtyInput = document.getElementById('quantity');
+        let currentVal = parseInt(qtyInput.value);
+        let newVal = currentVal + amount;
+        
+        if (newVal < 1) newVal = 1;
+        if (maxStock && newVal > maxStock) newVal = maxStock;
+        
+        qtyInput.value = newVal;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}Account Access - AURA{% endblock %}
+
+{% block content %}
+<div class="container auth-container">
+    <div class="auth-card">
+        <!-- Tab Selector -->
+        <div class="auth-tabs">
+            <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Log In</button>
+            <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Create Account</button>
+        </div>
+        
+        <!-- Login Form Panel -->
+        <div class="auth-form-panel" id="panel-login">
+            <h2 class="auth-title">Welcome Back</h2>
+            <p class="auth-subtitle">Sign in to manage your orders and track shipments.</p>
+            
+            <form action="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next }}{% endif %}" method="POST">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="login-username">Username</label>
+                    <input type="text" id="login-username" name="username" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" name="password" required class="form-control">
+                </div>
+                <button type="submit" class="btn-primary btn-large auth-submit-btn">Log In</button>
+            </form>
+        </div>
+        
+        <!-- Register Form Panel (Hidden by default) -->
+        <div class="auth-form-panel hidden" id="panel-register">
+            <h2 class="auth-title">Start Your Journey</h2>
+            <p class="auth-subtitle">Join us to enjoy express checkout, order history, and exclusive restocks.</p>
+            
+            <form action="{% url 'register' %}" method="POST">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="register-username">Username</label>
+                    <input type="text" id="register-username" name="username" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="register-email">Email Address</label>
+                    <input type="email" id="register-email" name="email" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <input type="password" id="register-password" name="password" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="register-confirm-password">Confirm Password</label>
+                    <input type="password" id="register-confirm-password" name="confirm_password" required class="form-control">
+                </div>
+                <button type="submit" class="btn-primary btn-large auth-submit-btn">Register</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function switchAuthTab(type) {
+        const loginTab = document.getElementById('tab-login');
+        const registerTab = document.getElementById('tab-register');
+        const loginPanel = document.getElementById('panel-login');
+        const registerPanel = document.getElementById('panel-register');
+        
+        if (type === 'login') {
+            loginTab.classList.add('active');
+            registerTab.classList.remove('active');
+            loginPanel.classList.remove('hidden');
+            registerPanel.classList.add('hidden');
+        } else {
+            loginTab.classList.remove('active');
+            registerTab.classList.add('active');
+            loginPanel.classList.add('hidden');
+            registerPanel.classList.remove('hidden');
+        }
+    }
+    
+    // Automatically switch tabs if user requested registration directly or has error
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const action = urlParams.get('action');
+        if (action === 'register') {
+            switchAuthTab('register');
+        }
+    });
+</script>
+{% endblock %}
