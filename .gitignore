@@ -9,10 +9,6 @@ env/
 pip-log.txt
 pip-delete-this-directory.txt
 .toast/
-
-# Databases
-db.sqlite3
-
 # OS
 .DS_Store
 Thumbs.db

@@ -75,10 +75,27 @@ WSGI_APPLICATION = 'store_project.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+import shutil
+import os
+
+ON_VERCEL = os.environ.get('VERCEL') == '1'
+
+if ON_VERCEL:
+    db_path = '/tmp/db.sqlite3'
+    repo_db = BASE_DIR / 'db.sqlite3'
+    if os.path.exists(repo_db) and not os.path.exists(db_path):
+        try:
+            shutil.copy2(str(repo_db), db_path)
+            os.chmod(db_path, 0o666)
+        except Exception as e:
+            print(f"Database copy failed: {e}")
+else:
+    db_path = BASE_DIR / 'db.sqlite3'
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': db_path,
     }
 }
 
