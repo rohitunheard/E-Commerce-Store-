@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "store_project/wsgi.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/static/(.*)",
+      "dest": "shop/static/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "store_project/wsgi.py"
+    }
+  ]
+}
